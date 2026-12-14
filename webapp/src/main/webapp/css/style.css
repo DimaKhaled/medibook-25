@@ -175,3 +175,9 @@ button[disabled] {
     border-radius: 8px;
     padding: 6px 10px;
 }
+
+/* price breakdown (book.jsp, confirmation.jsp) */
+.breakdown { width: 100%; border-collapse: collapse; }
+.breakdown td { padding: 8px 0; border-bottom: 1px solid #e3e8ee; }
+.breakdown .amount { text-align: right; white-space: nowrap; }
+.breakdown .total td { font-weight: 700; border-bottom: 0; padding-top: 12px; }
