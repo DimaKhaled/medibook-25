@@ -1,4 +1,0 @@
-flask>=2.2
-mysql-connector-python
-requests
-werkzeug
