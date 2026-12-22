@@ -69,6 +69,11 @@ public final class ApiClient {
         return send("POST", url, body);
     }
 
+    public static Result put(String url, Object body)
+    {
+        return send("PUT", url, body);
+    }
+
     public static Result send(String method, String url, Object body) {
         try {
             HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
