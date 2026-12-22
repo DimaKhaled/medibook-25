@@ -176,8 +176,20 @@ button[disabled] {
     padding: 6px 10px;
 }
 
-/* price breakdown (book.jsp, confirmation.jsp) */
 .breakdown { width: 100%; border-collapse: collapse; }
 .breakdown td { padding: 8px 0; border-bottom: 1px solid #e3e8ee; }
 .breakdown .amount { text-align: right; white-space: nowrap; }
 .breakdown .total td { font-weight: 700; border-bottom: 0; padding-top: 12px; }
+
+.list { width: 100%; border-collapse: collapse; }
+.list th, .list td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.list th { color: var(--muted); font-weight: 600; font-size: 0.9rem; }
+.list .actions { white-space: nowrap; text-align: right; }
+.list .actions form { display: inline; }
+.small { padding: 6px 12px; font-size: 0.9rem; }
+button.danger { background: var(--bad); }
+.btn.secondary { background: #fff; color: var(--brand); border: 1px solid var(--brand); }
+.status { font-size: 0.8rem; font-weight: 700; padding: 3px 8px; border-radius: 99px; }
+.status.CONFIRMED { background: #dbeafe; color: #1e40af; }
+.status.COMPLETED { background: #d1fadf; color: var(--good); }
+.status.CANCELLED { background: #f2f4f7; color: var(--muted); }
