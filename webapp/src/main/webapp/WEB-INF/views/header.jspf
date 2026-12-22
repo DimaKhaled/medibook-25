@@ -12,6 +12,8 @@
   <a class="brand" href="${pageContext.request.contextPath}/index"><c:out value="${clinicName}"/></a>
   <c:if test="${not empty sessionScope.patientId}">
     <a href="${pageContext.request.contextPath}/index">Doctors</a>
+    <a href="${pageContext.request.contextPath}/my-appointments">My appointments</a>
+    <a href="${pageContext.request.contextPath}/doctor">Doctor dashboard</a>
     <span class="who">Hello, <c:out value="${sessionScope.patientName}"/></span>
     <a href="${pageContext.request.contextPath}/logout">Log out</a>
   </c:if>
