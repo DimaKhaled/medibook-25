@@ -223,5 +223,95 @@ def list_appointments():
     return jsonify([appointment_json(r) for r in rows])
 
 
+def change_status(appointment_id, new_status, required_status):
+    conn = get_conn()
+    try:
+        cur = conn.cursor()
+        cur.execute("UPDATE appointments SET status=%s WHERE appointment_id=%s AND status=%s",
+                    (new_status, appointment_id, required_status))
+        changed = cur.rowcount
+        conn.commit()
+        return changed == 1
+    finally:
+        conn.close()
+
+
+def notify(appointment_id, notification_type):
+    resp = call("POST", f"{config.NOTIFICATION_URL}/api/notifications/send",
+                {"appointment_id": appointment_id, "type": notification_type})
+    return "SENT" if resp is not None and resp.status_code == 201 else "FAILED"
+
+
+def load_confirmed(appointment_id):
+    row = query_one("SELECT * FROM appointments WHERE appointment_id=%s", (appointment_id,))
+    if row is None:
+        return None, err("NOT_FOUND", f"Appointment {appointment_id} not found", 404)
+    if row["status"] != "CONFIRMED":
+        return None, err("INVALID_STATUS",
+                         f"Appointment {appointment_id} is {row['status']}, not CONFIRMED", 409)
+    return row, None
+
+
+def updated_response(appointment_id, notification):
+    row = query_one("SELECT * FROM appointments WHERE appointment_id=%s", (appointment_id,))
+    body = appointment_json(row)
+    body["notification"] = notification
+    return body
+
+
+@app.put("/api/appointments/<int:appointment_id>/cancel")
+def cancel_appointment(appointment_id):
+    appt, error = load_confirmed(appointment_id)
+    if error:
+        return error
+    slot_id = appt["slot_id"]
+
+    if not change_status(appointment_id, "CANCELLED", "CONFIRMED"):
+        return err("INVALID_STATUS", f"Appointment {appointment_id} is no longer CONFIRMED", 409)
+
+    resp = call("PUT", f"{config.DOCTOR_URL}/api/slots/{slot_id}/release")
+    if resp is None or resp.status_code not in (200, 409):
+        change_status(appointment_id, "CONFIRMED", "CANCELLED")
+        return err("SERVICE_UNAVAILABLE",
+                   "Doctor & Schedule Service is unavailable; the appointment was not cancelled", 503)
+
+    resp = call("PUT", f"{config.BILLING_URL}/api/billing/invoices/{appointment_id}/cancel")
+    if resp is None or resp.status_code not in (200, 404, 409):
+        again = call("PUT", f"{config.DOCTOR_URL}/api/slots/{slot_id}/reserve")
+        if again is not None and again.status_code == 200:
+            change_status(appointment_id, "CONFIRMED", "CANCELLED")
+            return err("SERVICE_UNAVAILABLE",
+                       "Billing Service is unavailable; the appointment was not cancelled", 503)
+        app.logger.error("appointment %s cancelled but its invoice is still ISSUED", appointment_id)
+        return err("SERVICE_UNAVAILABLE",
+                   "The appointment was cancelled but Billing could not cancel the invoice", 503)
+
+    notification = notify(appointment_id, "CANCELLED")
+
+    return jsonify(updated_response(appointment_id, notification)), 200
+
+
+@app.put("/api/appointments/<int:appointment_id>/complete")
+def complete_appointment(appointment_id):
+    appt, error = load_confirmed(appointment_id)
+    if error:
+        return error
+
+    if not change_status(appointment_id, "COMPLETED", "CONFIRMED"):
+        return err("INVALID_STATUS", f"Appointment {appointment_id} is no longer CONFIRMED", 409)
+
+    resp = call("PUT", f"{config.PATIENT_URL}/api/patients/{appt['patient_id']}/visits")
+    if resp is None or resp.status_code != 200:
+        change_status(appointment_id, "CONFIRMED", "COMPLETED")
+        if resp is not None and resp.status_code == 404:
+            return err("NOT_FOUND", f"Patient {appt['patient_id']} not found", 404)
+        return err("SERVICE_UNAVAILABLE",
+                   "Patient Service is unavailable; the visit was not completed", 503)
+
+    notification = notify(appointment_id, "COMPLETED")
+
+    return jsonify(updated_response(appointment_id, notification)), 200
+
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=config.PORT, debug=False)
